@@ -1,36 +1,48 @@
 ;(function (Air) {
-    // 此方法待重构
-    var isReady = false;
+    var isReady = document.readyState === "complete";
     var readyHandleQueue = [];
-    var beacon = Air.base.plugins.beacon;
-    var base   = Air.base.plugins;
-    var readyHandle = function () {
-        beacon(document).off("readystatechange", ieReadyHandle);
-        beacon(document).off("DOMContentLoaded", readyHandle);
-        beacon(window).off("load", readyHandle);
 
+    /** 移除就绪监听，按注册顺序执行回调。 */
+    function readyHandle() {
+        if (isReady) return;
 
-        //readyHandle = function () { };
-        
-        //fn();
-        var acctiveHandle;
-        while (acctiveHandle = readyHandleQueue.shift()) {
-            isReady || acctiveHandle();
+        if (document.addEventListener) {
+            document.removeEventListener("readystatechange", stateChangeHandle, false);
+            document.removeEventListener("DOMContentLoaded", readyHandle, false);
+            window.removeEventListener("load", readyHandle, false);
+        } else {
+            document.detachEvent("onreadystatechange", stateChangeHandle);
+            window.detachEvent("onload", readyHandle);
+        }
+
+        var callback;
+        while (callback = readyHandleQueue.shift()) {
+            callback();
         }
         isReady = true;
     }
 
-    var ieReadyHandle = function () {
-        if (/loaded|complete/.test(document.readyState) || isReady == true) {
+    function stateChangeHandle() {
+        if (/loaded|complete/.test(document.readyState)) {
             readyHandle();
         }
-    };
-    beacon(document).on("readystatechange", ieReadyHandle);
-    beacon(document).on("DOMContentLoaded", readyHandle);
-    beacon(window).on("load", readyHandle);
-    document.documentElement.doScroll && checkDoScroll();
+    }
+
+    // 在 head 中加载时还没有 body，不能通过 Beacon 插入 iframe 探测事件支持。
+    if (!isReady) {
+        if (document.addEventListener) {
+            document.addEventListener("readystatechange", stateChangeHandle, false);
+            document.addEventListener("DOMContentLoaded", readyHandle, false);
+            window.addEventListener("load", readyHandle, false);
+        } else {
+            document.attachEvent("onreadystatechange", stateChangeHandle);
+            window.attachEvent("onload", readyHandle);
+            document.documentElement.doScroll && checkDoScroll();
+        }
+    }
 
     function checkDoScroll() {
+        if (isReady) return;
         try {
             document.documentElement.doScroll("left");
         } catch (err) {
